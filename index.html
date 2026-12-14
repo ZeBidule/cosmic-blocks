@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cosmic Blocks</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+    color: #e0e6ff; font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden;
+  }
+  #stars { position: fixed; inset: 0; z-index: 0; }
+  .wrap { position: relative; z-index: 1; display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  canvas#board { background: rgba(5, 8, 25, 0.85); border: 2px solid #5b6cff; border-radius: 8px; box-shadow: 0 0 30px #5b6cff66; }
+  .panel { width: 180px; display: flex; flex-direction: column; gap: 14px; }
+  .box { background: rgba(10, 14, 40, 0.8); border: 1px solid #3a4590; border-radius: 8px; padding: 12px; text-align: center; }
+  h1 { font-size: 1.3rem; letter-spacing: 3px; color: #9fb0ff; text-shadow: 0 0 10px #7b8cff; }
+  .label { font-size: 0.75rem; color: #8890c0; text-transform: uppercase; letter-spacing: 2px; }
+  .value { font-size: 1.5rem; font-weight: bold; color: #fff; }
+  button { background: #5b6cff; color: #fff; border: none; border-radius: 6px; padding: 10px; font-size: 1rem; cursor: pointer; }
+  button:hover { background: #7b8cff; }
+  .keys { font-size: 0.75rem; color: #a0a8d0; line-height: 1.6; text-align: left; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(0,0,0,0.7); border-radius: 8px; font-size: 1.4rem; gap: 10px; text-align: center; }
+  .board-wrap { position: relative; }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+  <div class="board-wrap">
+    <canvas id="board" width="300" height="600"></canvas>
+    <div id="overlay"><div id="overlay-text"></div><button id="overlay-btn">Décoller</button></div>
+  </div>
+  <div class="panel">
+    <h1>COSMIC BLOCKS</h1>
+    <div class="box"><div class="label">Prochain astéroïde</div><canvas id="next" width="120" height="80"></canvas></div>
+    <div class="box"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="box"><div class="label">Lignes</div><div class="value" id="lines">0</div></div>
+    <div class="box"><div class="label">Orbite</div><div class="value" id="level">1</div></div>
+    <div class="box keys">← → : déplacer<br>↑ : pivoter<br>↓ : descendre<br>Espace : chute libre<br>P : pause</div>
+  </div>
+</div>
+<script>
+const COLS = 10, ROWS = 20, SIZE = 30;
+const board = document.getElementById('board'), ctx = board.getContext('2d');
+const nextCtx = document.getElementById('next').getContext('2d');
+const COLORS = [null, '#ff5ea0', '#5ef1ff', '#ffd95e', '#9d7bff', '#5eff9d', '#ff9d5e', '#ff5e5e'];
+const SHAPES = [
+  null,
+  [[1,1,1,1]],
+  [[2,2],[2,2]],
+  [[0,3,0],[3,3,3]],
+  [[4,0,0],[4,4,4]],
+  [[0,0,5],[5,5,5]],
+  [[0,6,6],[6,6,0]],
+  [[7,7,0],[0,7,7]],
+];
+let grid, piece, next, score, lines, level, dropInterval, lastTime, acc, paused, over, running;
+
+const newGrid = () => Array.from({length: ROWS}, () => Array(COLS).fill(0));
+const randPiece = () => {
+  const t = 1 + Math.floor(Math.random() * 7);
+  const m = SHAPES[t].map(r => r.slice());
+  return { m, x: Math.floor((COLS - m[0].length) / 2), y: 0 };
+};
+const rotate = m => m[0].map((_, i) => m.map(r => r[i]).reverse());
+const collide = (m, x, y) => m.some((row, dy) => row.some((v, dx) =>
+  v && (x + dx < 0 || x + dx >= COLS || y + dy >= ROWS || (y + dy >= 0 && grid[y + dy][x + dx]))));
+
+function merge() {
+  piece.m.forEach((row, dy) => row.forEach((v, dx) => { if (v && piece.y + dy >= 0) grid[piece.y + dy][piece.x + dx] = v; }));
+  let cleared = 0;
+  for (let y = ROWS - 1; y >= 0; y--) {
+    if (grid[y].every(v => v)) { grid.splice(y, 1); grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
+  }
+  if (cleared) {
+    score += [0, 100, 300, 500, 800][cleared] * level;
+    lines += cleared;
+    level = 1 + Math.floor(lines / 10);
+    dropInterval = Math.max(80, 800 - (level - 1) * 70);
+  }
+  piece = next; next = randPiece();
+  if (collide(piece.m, piece.x, piece.y)) endGame();
+  updateHud();
+}
+
+function drop() {
+  if (!collide(piece.m, piece.x, piece.y + 1)) piece.y++; else merge();
+  acc = 0;
+}
+function hardDrop() {
+  while (!collide(piece.m, piece.x, piece.y + 1)) { piece.y++; score += 2; }
+  merge(); acc = 0;
+}
+function tryRotate() {
+  const r = rotate(piece.m);
+  for (const k of [0, -1, 1, -2, 2]) if (!collide(r, piece.x + k, piece.y)) { piece.m = r; piece.x += k; return; }
+}
+
+function drawCell(c, x, y, color, s = SIZE, alpha = 1) {
+  c.globalAlpha = alpha;
+  const g = c.createRadialGradient(x*s + s*0.35, y*s + s*0.35, 2, x*s + s/2, y*s + s/2, s*0.75);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, color); g.addColorStop(1, '#0a0a20');
+  c.fillStyle = g; c.shadowColor = color; c.shadowBlur = 12;
+  c.beginPath(); c.roundRect(x*s + 1, y*s + 1, s - 2, s - 2, 6); c.fill();
+  c.shadowBlur = 0; c.globalAlpha = 1;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, board.width, board.height);
+  ctx.strokeStyle = 'rgba(91,108,255,0.08)';
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*SIZE, 0); ctx.lineTo(x*SIZE, ROWS*SIZE); ctx.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y*SIZE); ctx.lineTo(COLS*SIZE, y*SIZE); ctx.stroke(); }
+  grid.forEach((row, y) => row.forEach((v, x) => v && drawCell(ctx, x, y, COLORS[v])));
+  let gy = piece.y; while (!collide(piece.m, piece.x, gy + 1)) gy++;
+  piece.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(ctx, piece.x + dx, gy + dy, COLORS[v], SIZE, 0.2)));
+  piece.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(ctx, piece.x + dx, piece.y + dy, COLORS[v])));
+  nextCtx.clearRect(0, 0, 120, 80);
+  const s = 22, ox = (120 - next.m[0].length * s) / 2 / s, oy = (80 - next.m.length * s) / 2 / s;
+  next.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(nextCtx, ox + dx, oy + dy, COLORS[v], s)));
+}
+
+function updateHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('lines').textContent = lines;
+  document.getElementById('level').textContent = level;
+}
+
+function loop(t = 0) {
+  if (!running) return;
+  const dt = t - lastTime; lastTime = t;
+  if (!paused) { acc += dt; if (acc > dropInterval) drop(); }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+const overlay = document.getElementById('overlay');
+function showOverlay(text, btn) {
+  document.getElementById('overlay-text').innerHTML = text;
+  document.getElementById('overlay-btn').textContent = btn;
+  overlay.style.display = 'flex';
+}
+function endGame() { running = false; over = true; showOverlay(`Collision fatale !<br>Score : ${score}`, 'Relancer la mission'); }
+function start() {
+  grid = newGrid(); piece = randPiece(); next = randPiece();
+  score = 0; lines = 0; level = 1; dropInterval = 800; acc = 0; lastTime = performance.now();
+  paused = false; over = false; running = true; overlay.style.display = 'none';
+  updateHud(); requestAnimationFrame(loop);
+}
+document.getElementById('overlay-btn').onclick = () => {
+  if (paused && running) { paused = false; overlay.style.display = 'none'; } else start();
+};
+
+document.addEventListener('keydown', e => {
+  if (!running) return;
+  if (e.key === 'p' || e.key === 'P') {
+    paused = !paused;
+    paused ? showOverlay('Pause orbitale', 'Reprendre') : (overlay.style.display = 'none');
+    return;
+  }
+  if (paused) return;
+  switch (e.key) {
+    case 'ArrowLeft': if (!collide(piece.m, piece.x - 1, piece.y)) piece.x--; break;
+    case 'ArrowRight': if (!collide(piece.m, piece.x + 1, piece.y)) piece.x++; break;
+    case 'ArrowDown': drop(); score += 1; updateHud(); break;
+    case 'ArrowUp': tryRotate(); break;
+    case ' ': hardDrop(); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+
+// Champ d'étoiles animé
+const sc = document.getElementById('stars'), sx = sc.getContext('2d');
+let stars = [];
+function resize() {
+  sc.width = innerWidth; sc.height = innerHeight;
+  stars = Array.from({length: 250}, () => ({ x: Math.random()*sc.width, y: Math.random()*sc.height, z: Math.random()*2 + 0.3 }));
+}
+function animStars() {
+  sx.fillStyle = 'rgba(9,10,15,0.4)'; sx.fillRect(0, 0, sc.width, sc.height);
+  for (const s of stars) {
+    s.y += s.z * 0.4; if (s.y > sc.height) { s.y = 0; s.x = Math.random()*sc.width; }
+    sx.fillStyle = `rgba(255,255,255,${0.3 + s.z/3})`; sx.fillRect(s.x, s.y, s.z, s.z);
+  }
+  requestAnimationFrame(animStars);
+}
+addEventListener('resize', resize); resize(); animStars();
+
+grid = newGrid(); piece = randPiece(); next = randPiece(); draw();
+showOverlay('Prêt pour le lancement ?', 'Décoller');
+</script>
+</body>
+</html>
