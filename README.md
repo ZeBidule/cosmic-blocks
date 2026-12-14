@@ -4,13 +4,14 @@ Jeu de blocs qui tombent, sur le thème de l'espace. Une seule page HTML, sans d
 
 Jouer : https://zebidule.github.io/cosmic-blocks/
 
-## Commandes
+## Modes
 
-- ← → : déplacer
-- ↑ : pivoter
-- ↓ : descendre
-- Espace : chute libre
-- P : pause
+- **Mission solo** : flèches ou Z Q S D, Espace pour la chute libre.
+- **Duel 2 joueurs** : joueur 1 en Z Q S D + Espace, joueur 2 en flèches + Entrée.
+  Les lignes supprimées par un joueur ajoutent des lignes de débris chez l'adversaire :
+  1 ligne → 0, 2 → 1, 3 → 2, 4 → 4.
+
+P met en pause dans les deux modes. Les touches lettres suivent leur position physique (Z Q S D en AZERTY, W A S D en QWERTY).
 
 ## Licence
 

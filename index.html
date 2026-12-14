@@ -12,93 +12,56 @@
     color: #e0e6ff; font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden;
   }
   #stars { position: fixed; inset: 0; z-index: 0; }
-  .wrap { position: relative; z-index: 1; display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
-  canvas#board { background: rgba(5, 8, 25, 0.85); border: 2px solid #5b6cff; border-radius: 8px; box-shadow: 0 0 30px #5b6cff66; }
-  .panel { width: 180px; display: flex; flex-direction: column; gap: 14px; }
-  .box { background: rgba(10, 14, 40, 0.8); border: 1px solid #3a4590; border-radius: 8px; padding: 12px; text-align: center; }
-  h1 { font-size: 1.3rem; letter-spacing: 3px; color: #9fb0ff; text-shadow: 0 0 10px #7b8cff; }
-  .label { font-size: 0.75rem; color: #8890c0; text-transform: uppercase; letter-spacing: 2px; }
-  .value { font-size: 1.5rem; font-weight: bold; color: #fff; }
+  .hidden { display: none !important; }
+  #menu { position: relative; z-index: 2; text-align: center; display: flex; flex-direction: column; gap: 18px; align-items: center; }
+  #menu h1 { font-size: 3rem; letter-spacing: 8px; color: #9fb0ff; text-shadow: 0 0 20px #7b8cff; }
+  #menu p { color: #8890c0; }
+  #menu button { width: 260px; font-size: 1.2rem; padding: 14px; }
+  .help { font-size: 0.85rem; color: #a0a8d0; line-height: 1.7; margin-top: 10px; }
+  #game { position: relative; z-index: 1; display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .player { display: flex; gap: 16px; align-items: flex-start; }
+  canvas.board { background: rgba(5, 8, 25, 0.85); border: 2px solid #5b6cff; border-radius: 8px; box-shadow: 0 0 30px #5b6cff66; }
+  .panel { width: 150px; display: flex; flex-direction: column; gap: 12px; }
+  .box { background: rgba(10, 14, 40, 0.8); border: 1px solid #3a4590; border-radius: 8px; padding: 10px; text-align: center; }
+  h2 { font-size: 1.1rem; letter-spacing: 2px; color: #9fb0ff; text-shadow: 0 0 10px #7b8cff; text-align: center; }
+  .label { font-size: 0.7rem; color: #8890c0; text-transform: uppercase; letter-spacing: 2px; }
+  .value { font-size: 1.4rem; font-weight: bold; color: #fff; }
   button { background: #5b6cff; color: #fff; border: none; border-radius: 6px; padding: 10px; font-size: 1rem; cursor: pointer; }
   button:hover { background: #7b8cff; }
-  .keys { font-size: 0.75rem; color: #a0a8d0; line-height: 1.6; text-align: left; }
-  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
-    background: rgba(0,0,0,0.7); border-radius: 8px; font-size: 1.4rem; gap: 10px; text-align: center; }
+  button.secondary { background: transparent; border: 1px solid #5b6cff; }
+  .keys { font-size: 0.72rem; color: #a0a8d0; line-height: 1.6; text-align: left; }
+  #overlay { position: fixed; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(0,0,0,0.7); font-size: 1.6rem; gap: 14px; text-align: center; }
   .board-wrap { position: relative; }
+  .flash { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-weight: bold; font-size: 1.3rem;
+    color: #ff5e5e; text-shadow: 0 0 10px #ff5e5e; pointer-events: none; opacity: 0; transition: opacity .3s; }
 </style>
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="wrap">
-  <div class="board-wrap">
-    <canvas id="board" width="300" height="600"></canvas>
-    <div id="overlay"><div id="overlay-text"></div><button id="overlay-btn">Décoller</button></div>
-  </div>
-  <div class="panel">
-    <h1>COSMIC BLOCKS</h1>
-    <div class="box"><div class="label">Prochain astéroïde</div><canvas id="next" width="120" height="80"></canvas></div>
-    <div class="box"><div class="label">Score</div><div class="value" id="score">0</div></div>
-    <div class="box"><div class="label">Lignes</div><div class="value" id="lines">0</div></div>
-    <div class="box"><div class="label">Orbite</div><div class="value" id="level">1</div></div>
-    <div class="box keys">← → : déplacer<br>↑ : pivoter<br>↓ : descendre<br>Espace : chute libre<br>P : pause</div>
+
+<div id="menu">
+  <h1>COSMIC BLOCKS</h1>
+  <p>Empilez les astéroïdes, dégagez l'orbite.</p>
+  <button id="btn-solo">Mission solo</button>
+  <button id="btn-duo">Duel 2 joueurs</button>
+  <div class="help">
+    Solo : flèches ou Z Q S D, Espace pour la chute libre, P pour la pause<br>
+    Duel : joueur 1 Z Q S D + Espace, joueur 2 flèches + Entrée<br>
+    En duel, vos lignes bombardent l'adversaire : 2 lignes → 1, 3 → 2, 4 → 4
   </div>
 </div>
+
+<div id="game" class="hidden"></div>
+
+<div id="overlay"><div id="overlay-text"></div><button id="overlay-btn"></button><button id="overlay-menu" class="secondary">Menu principal</button></div>
+
 <script>
-const COLS = 10, ROWS = 20, SIZE = 30;
-const board = document.getElementById('board'), ctx = board.getContext('2d');
-const nextCtx = document.getElementById('next').getContext('2d');
-const COLORS = [null, '#ff5ea0', '#5ef1ff', '#ffd95e', '#9d7bff', '#5eff9d', '#ff9d5e', '#ff5e5e'];
-const SHAPES = [
-  null,
-  [[1,1,1,1]],
-  [[2,2],[2,2]],
-  [[0,3,0],[3,3,3]],
-  [[4,0,0],[4,4,4]],
-  [[0,0,5],[5,5,5]],
-  [[0,6,6],[6,6,0]],
-  [[7,7,0],[0,7,7]],
-];
-let grid, piece, next, score, lines, level, dropInterval, lastTime, acc, paused, over, running;
-
-const newGrid = () => Array.from({length: ROWS}, () => Array(COLS).fill(0));
-const randPiece = () => {
-  const t = 1 + Math.floor(Math.random() * 7);
-  const m = SHAPES[t].map(r => r.slice());
-  return { m, x: Math.floor((COLS - m[0].length) / 2), y: 0 };
-};
+const COLS = 10, ROWS = 20, SIZE = 30, GARBAGE = 8;
+const COLORS = [null, '#ff5ea0', '#5ef1ff', '#ffd95e', '#9d7bff', '#5eff9d', '#ff9d5e', '#ff5e5e', '#55607a'];
+const SHAPES = [null, [[1,1,1,1]], [[2,2],[2,2]], [[0,3,0],[3,3,3]], [[4,0,0],[4,4,4]], [[0,0,5],[5,5,5]], [[0,6,6],[6,6,0]], [[7,7,0],[0,7,7]]];
+const ATTACK = [0, 0, 1, 2, 4];
 const rotate = m => m[0].map((_, i) => m.map(r => r[i]).reverse());
-const collide = (m, x, y) => m.some((row, dy) => row.some((v, dx) =>
-  v && (x + dx < 0 || x + dx >= COLS || y + dy >= ROWS || (y + dy >= 0 && grid[y + dy][x + dx]))));
-
-function merge() {
-  piece.m.forEach((row, dy) => row.forEach((v, dx) => { if (v && piece.y + dy >= 0) grid[piece.y + dy][piece.x + dx] = v; }));
-  let cleared = 0;
-  for (let y = ROWS - 1; y >= 0; y--) {
-    if (grid[y].every(v => v)) { grid.splice(y, 1); grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
-  }
-  if (cleared) {
-    score += [0, 100, 300, 500, 800][cleared] * level;
-    lines += cleared;
-    level = 1 + Math.floor(lines / 10);
-    dropInterval = Math.max(80, 800 - (level - 1) * 70);
-  }
-  piece = next; next = randPiece();
-  if (collide(piece.m, piece.x, piece.y)) endGame();
-  updateHud();
-}
-
-function drop() {
-  if (!collide(piece.m, piece.x, piece.y + 1)) piece.y++; else merge();
-  acc = 0;
-}
-function hardDrop() {
-  while (!collide(piece.m, piece.x, piece.y + 1)) { piece.y++; score += 2; }
-  merge(); acc = 0;
-}
-function tryRotate() {
-  const r = rotate(piece.m);
-  for (const k of [0, -1, 1, -2, 2]) if (!collide(r, piece.x + k, piece.y)) { piece.m = r; piece.x += k; return; }
-}
 
 function drawCell(c, x, y, color, s = SIZE, alpha = 1) {
   c.globalAlpha = alpha;
@@ -109,69 +72,183 @@ function drawCell(c, x, y, color, s = SIZE, alpha = 1) {
   c.shadowBlur = 0; c.globalAlpha = 1;
 }
 
-function draw() {
-  ctx.clearRect(0, 0, board.width, board.height);
-  ctx.strokeStyle = 'rgba(91,108,255,0.08)';
-  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*SIZE, 0); ctx.lineTo(x*SIZE, ROWS*SIZE); ctx.stroke(); }
-  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y*SIZE); ctx.lineTo(COLS*SIZE, y*SIZE); ctx.stroke(); }
-  grid.forEach((row, y) => row.forEach((v, x) => v && drawCell(ctx, x, y, COLORS[v])));
-  let gy = piece.y; while (!collide(piece.m, piece.x, gy + 1)) gy++;
-  piece.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(ctx, piece.x + dx, gy + dy, COLORS[v], SIZE, 0.2)));
-  piece.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(ctx, piece.x + dx, piece.y + dy, COLORS[v])));
-  nextCtx.clearRect(0, 0, 120, 80);
-  const s = 22, ox = (120 - next.m[0].length * s) / 2 / s, oy = (80 - next.m.length * s) / 2 / s;
-  next.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(nextCtx, ox + dx, oy + dy, COLORS[v], s)));
+class Player {
+  constructor(name, keysHelp) {
+    this.el = document.createElement('div');
+    this.el.className = 'player';
+    this.el.innerHTML = `
+      <div class="board-wrap"><canvas class="board" width="${COLS*SIZE}" height="${ROWS*SIZE}"></canvas><div class="flash"></div></div>
+      <div class="panel">
+        <h2>${name}</h2>
+        <div class="box"><div class="label">Prochain astéroïde</div><canvas class="next" width="110" height="70"></canvas></div>
+        <div class="box"><div class="label">Score</div><div class="value score">0</div></div>
+        <div class="box"><div class="label">Lignes</div><div class="value lines">0</div></div>
+        <div class="box"><div class="label">Orbite</div><div class="value level">1</div></div>
+        <div class="box keys">${keysHelp}</div>
+      </div>`;
+    this.ctx = this.el.querySelector('.board').getContext('2d');
+    this.nextCtx = this.el.querySelector('.next').getContext('2d');
+    this.flashEl = this.el.querySelector('.flash');
+    this.name = name;
+    this.opponent = null;
+    this.grid = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+    this.piece = this.rand(); this.next = this.rand();
+    this.score = 0; this.lines = 0; this.level = 1; this.interval = 800; this.acc = 0; this.dead = false;
+    this.hud();
+  }
+  rand() {
+    const t = 1 + Math.floor(Math.random() * 7);
+    const m = SHAPES[t].map(r => r.slice());
+    return { m, x: Math.floor((COLS - m[0].length) / 2), y: 0 };
+  }
+  collide(m, x, y) {
+    return m.some((row, dy) => row.some((v, dx) =>
+      v && (x + dx < 0 || x + dx >= COLS || y + dy >= ROWS || (y + dy >= 0 && this.grid[y + dy][x + dx]))));
+  }
+  merge() {
+    const p = this.piece;
+    p.m.forEach((row, dy) => row.forEach((v, dx) => { if (v && p.y + dy >= 0) this.grid[p.y + dy][p.x + dx] = v; }));
+    let cleared = 0;
+    for (let y = ROWS - 1; y >= 0; y--) {
+      if (this.grid[y].every(v => v)) { this.grid.splice(y, 1); this.grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
+    }
+    if (cleared) {
+      this.score += [0, 100, 300, 500, 800][cleared] * this.level;
+      this.lines += cleared;
+      this.level = 1 + Math.floor(this.lines / 10);
+      this.interval = Math.max(80, 800 - (this.level - 1) * 70);
+      if (this.opponent && ATTACK[cleared]) this.opponent.receive(ATTACK[cleared]);
+    }
+    this.piece = this.next; this.next = this.rand();
+    if (this.collide(this.piece.m, this.piece.x, this.piece.y)) this.die();
+    this.hud();
+  }
+  receive(n) {
+    if (this.dead) return;
+    for (let i = 0; i < n; i++) {
+      if (this.grid[0].some(v => v)) { this.die(); return; }
+      this.grid.shift();
+      const row = Array(COLS).fill(GARBAGE);
+      row[Math.floor(Math.random() * COLS)] = 0;
+      this.grid.push(row);
+    }
+    while (this.collide(this.piece.m, this.piece.x, this.piece.y) && this.piece.y > -4) this.piece.y--;
+    this.flash(`☄ +${n} ligne${n > 1 ? 's' : ''} !`);
+  }
+  flash(text) {
+    this.flashEl.textContent = text; this.flashEl.style.opacity = 1;
+    clearTimeout(this.flashT); this.flashT = setTimeout(() => this.flashEl.style.opacity = 0, 900);
+  }
+  die() { this.dead = true; game.onDeath(this); }
+  drop() {
+    if (!this.collide(this.piece.m, this.piece.x, this.piece.y + 1)) this.piece.y++; else this.merge();
+    this.acc = 0;
+  }
+  hardDrop() {
+    while (!this.collide(this.piece.m, this.piece.x, this.piece.y + 1)) { this.piece.y++; this.score += 2; }
+    this.merge(); this.acc = 0;
+  }
+  move(d) { if (!this.collide(this.piece.m, this.piece.x + d, this.piece.y)) this.piece.x += d; }
+  turn() {
+    const r = rotate(this.piece.m);
+    for (const k of [0, -1, 1, -2, 2]) if (!this.collide(r, this.piece.x + k, this.piece.y)) { this.piece.m = r; this.piece.x += k; return; }
+  }
+  soft() { this.drop(); this.score += 1; this.hud(); }
+  update(dt) { if (this.dead) return; this.acc += dt; if (this.acc > this.interval) this.drop(); }
+  hud() {
+    this.el.querySelector('.score').textContent = this.score;
+    this.el.querySelector('.lines').textContent = this.lines;
+    this.el.querySelector('.level').textContent = this.level;
+  }
+  draw() {
+    const c = this.ctx;
+    c.clearRect(0, 0, COLS*SIZE, ROWS*SIZE);
+    c.strokeStyle = 'rgba(91,108,255,0.08)';
+    for (let x = 0; x <= COLS; x++) { c.beginPath(); c.moveTo(x*SIZE, 0); c.lineTo(x*SIZE, ROWS*SIZE); c.stroke(); }
+    for (let y = 0; y <= ROWS; y++) { c.beginPath(); c.moveTo(0, y*SIZE); c.lineTo(COLS*SIZE, y*SIZE); c.stroke(); }
+    this.grid.forEach((row, y) => row.forEach((v, x) => v && drawCell(c, x, y, COLORS[v])));
+    const p = this.piece;
+    let gy = p.y; while (!this.collide(p.m, p.x, gy + 1)) gy++;
+    p.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(c, p.x + dx, gy + dy, COLORS[v], SIZE, 0.2)));
+    p.m.forEach((row, dy) => row.forEach((v, dx) => v && p.y + dy >= 0 && drawCell(c, p.x + dx, p.y + dy, COLORS[v])));
+    this.nextCtx.clearRect(0, 0, 110, 70);
+    const s = 20, ox = (110 - this.next.m[0].length * s) / 2 / s, oy = (70 - this.next.m.length * s) / 2 / s;
+    this.next.m.forEach((row, dy) => row.forEach((v, dx) => v && drawCell(this.nextCtx, ox + dx, oy + dy, COLORS[v], s)));
+  }
 }
 
-function updateHud() {
-  document.getElementById('score').textContent = score;
-  document.getElementById('lines').textContent = lines;
-  document.getElementById('level').textContent = level;
+const SOLO_KEYS = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'turn', ArrowDown: 'soft', Space: 'hard',
+  KeyA: 'left', KeyD: 'right', KeyW: 'turn', KeyS: 'soft',
+};
+const P1_KEYS = { KeyA: 'left', KeyD: 'right', KeyW: 'turn', KeyS: 'soft', Space: 'hard' };
+const P2_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'turn', ArrowDown: 'soft', Enter: 'hard', NumpadEnter: 'hard' };
+
+const menu = document.getElementById('menu'), gameEl = document.getElementById('game'), overlay = document.getElementById('overlay');
+let game = null;
+
+class Game {
+  constructor(mode) {
+    this.mode = mode;
+    gameEl.innerHTML = '';
+    if (mode === 'solo') {
+      this.players = [new Player('PILOTE', '← → / Q D : déplacer<br>↑ / Z : pivoter<br>↓ / S : descendre<br>Espace : chute libre<br>P : pause')];
+      this.bindings = [[this.players[0], SOLO_KEYS]];
+    } else {
+      const p1 = new Player('JOUEUR 1', 'Q D : déplacer<br>Z : pivoter<br>S : descendre<br>Espace : chute libre<br>P : pause');
+      const p2 = new Player('JOUEUR 2', '← → : déplacer<br>↑ : pivoter<br>↓ : descendre<br>Entrée : chute libre<br>P : pause');
+      p1.opponent = p2; p2.opponent = p1;
+      this.players = [p1, p2];
+      this.bindings = [[p1, P1_KEYS], [p2, P2_KEYS]];
+    }
+    this.players.forEach(p => gameEl.appendChild(p.el));
+    this.paused = false; this.running = true; this.last = performance.now();
+    requestAnimationFrame(t => this.loop(t));
+  }
+  loop(t) {
+    if (!this.running) return;
+    const dt = t - this.last; this.last = t;
+    if (!this.paused) this.players.forEach(p => p.update(dt));
+    this.players.forEach(p => p.draw());
+    requestAnimationFrame(t => this.loop(t));
+  }
+  onDeath(p) {
+    this.running = false;
+    this.players.forEach(pl => pl.draw());
+    if (this.mode === 'solo') showOverlay(`Collision fatale !<br>Score : ${p.score}`, 'Relancer la mission');
+    else showOverlay(`${p.opponent.name} remporte le duel !<br><small>${this.players.map(x => `${x.name} : ${x.score}`).join(' — ')}</small>`, 'Revanche');
+  }
+  togglePause() {
+    this.paused = !this.paused;
+    if (this.paused) showOverlay('Pause orbitale', 'Reprendre'); else hideOverlay();
+  }
+  key(e) {
+    if (!this.running) return;
+    if (e.code === 'KeyP') { this.togglePause(); e.preventDefault(); return; }
+    if (this.paused) return;
+    for (const [p, map] of this.bindings) {
+      const a = map[e.code];
+      if (!a || p.dead) continue;
+      ({ left: () => p.move(-1), right: () => p.move(1), turn: () => p.turn(), soft: () => p.soft(), hard: () => p.hardDrop() })[a]();
+      e.preventDefault();
+    }
+  }
 }
 
-function loop(t = 0) {
-  if (!running) return;
-  const dt = t - lastTime; lastTime = t;
-  if (!paused) { acc += dt; if (acc > dropInterval) drop(); }
-  draw();
-  requestAnimationFrame(loop);
-}
-
-const overlay = document.getElementById('overlay');
 function showOverlay(text, btn) {
   document.getElementById('overlay-text').innerHTML = text;
   document.getElementById('overlay-btn').textContent = btn;
   overlay.style.display = 'flex';
 }
-function endGame() { running = false; over = true; showOverlay(`Collision fatale !<br>Score : ${score}`, 'Relancer la mission'); }
-function start() {
-  grid = newGrid(); piece = randPiece(); next = randPiece();
-  score = 0; lines = 0; level = 1; dropInterval = 800; acc = 0; lastTime = performance.now();
-  paused = false; over = false; running = true; overlay.style.display = 'none';
-  updateHud(); requestAnimationFrame(loop);
-}
-document.getElementById('overlay-btn').onclick = () => {
-  if (paused && running) { paused = false; overlay.style.display = 'none'; } else start();
-};
+function hideOverlay() { overlay.style.display = 'none'; }
+function start(mode) { hideOverlay(); menu.classList.add('hidden'); gameEl.classList.remove('hidden'); game = new Game(mode); }
+function toMenu() { if (game) game.running = false; game = null; hideOverlay(); gameEl.classList.add('hidden'); menu.classList.remove('hidden'); }
 
-document.addEventListener('keydown', e => {
-  if (!running) return;
-  if (e.key === 'p' || e.key === 'P') {
-    paused = !paused;
-    paused ? showOverlay('Pause orbitale', 'Reprendre') : (overlay.style.display = 'none');
-    return;
-  }
-  if (paused) return;
-  switch (e.key) {
-    case 'ArrowLeft': if (!collide(piece.m, piece.x - 1, piece.y)) piece.x--; break;
-    case 'ArrowRight': if (!collide(piece.m, piece.x + 1, piece.y)) piece.x++; break;
-    case 'ArrowDown': drop(); score += 1; updateHud(); break;
-    case 'ArrowUp': tryRotate(); break;
-    case ' ': hardDrop(); break;
-    default: return;
-  }
-  e.preventDefault();
-});
+document.getElementById('btn-solo').onclick = () => start('solo');
+document.getElementById('btn-duo').onclick = () => start('duo');
+document.getElementById('overlay-btn').onclick = () => { if (game && game.running && game.paused) game.togglePause(); else start(game.mode); };
+document.getElementById('overlay-menu').onclick = toMenu;
+document.addEventListener('keydown', e => game && game.key(e));
 
 // Champ d'étoiles animé
 const sc = document.getElementById('stars'), sx = sc.getContext('2d');
@@ -189,9 +266,6 @@ function animStars() {
   requestAnimationFrame(animStars);
 }
 addEventListener('resize', resize); resize(); animStars();
-
-grid = newGrid(); piece = randPiece(); next = randPiece(); draw();
-showOverlay('Prêt pour le lancement ?', 'Décoller');
 </script>
 </body>
 </html>
