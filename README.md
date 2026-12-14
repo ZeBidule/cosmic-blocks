@@ -18,4 +18,4 @@ P met en pause dans les deux modes. Les touches lettres suivent leur position ph
 
 ## Licence
 
-MIT, voir [LICENSE](LICENSE).
+GNU AGPL v3, voir [LICENSE](LICENSE).
